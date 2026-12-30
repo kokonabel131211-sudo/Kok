@@ -490,5 +490,145 @@ function applyScaleType() {
   if (!camOsc1 || !camOsc2) return;
   const s = SCALES[camScale.value];
   camOsc1.type = s.wave1;
-  ca
-<script type="module" src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  camOsc2.type = s.wave2;
+}
+
+function stopCamStreamOnly() {
+  if (camRaf) cancelAnimationFrame(camRaf);
+  camRaf = 0;
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  camVideo.srcObject = null;
+}
+
+function stopCamAudio() {
+  if (camOsc1) { try { camOsc1.stop(); } catch {} camOsc1 = null; }
+  if (camOsc2) { try { camOsc2.stop(); } catch {} camOsc2 = null; }
+  if (camCtx) { camCtx.close().catch(() => {}); camCtx = null; }
+  camSoundOn = false;
+  camSound.textContent = 'تشغيل الصوت الحي';
+  camSound.classList.remove('stop');
+  camSound.classList.add('warn');
+}
+
+function stopCam() {
+  stopCamStreamOnly();
+  stopCamAudio();
+  camToggle.textContent = 'تشغيل الكاميرا';
+  camToggle.classList.remove('stop');
+  camFlip.disabled = true;
+  camSound.disabled = true;
+}
+
+function camLoop() {
+  if (!camStream) return;
+  if (camVideo.readyState >= 2) {
+    coctx.drawImage(camVideo, 0, 0, camOff.width, camOff.height);
+    const img = coctx.getImageData(24, 16, 16, 16).data;
+    let r = 0, g = 0, b = 0, lumSum = 0, prevLum = 0, texSum = 0;
+    const n = img.length / 4;
+    for (let i = 0; i < img.length; i += 4) {
+      r += img[i]; g += img[i + 1]; b += img[i + 2];
+      const lum = 0.299 * img[i] + 0.587 * img[i + 1] + 0.114 * img[i + 2];
+      lumSum += lum;
+      if (i > 0) texSum += Math.abs(lum - prevLum);
+      prevLum = lum;
+    }
+    r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n);
+    const lumPct = Math.min(100, Math.round((lumSum / n) / 2.55));
+    const texPct = Math.min(100, Math.round((texSum / n) * 2));
+    const hex = '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+
+    document.getElementById('camSwatch').style.background = hex;
+    document.getElementById('camLum').textContent = lumPct + '%';
+    document.getElementById('camTex').textContent = texPct + '%';
+    document.getElementById('camHex').textContent = hex;
+
+    const s = SCALES[camScale.value];
+    const idx = Math.min(s.freqs.length - 1, Math.floor((lumPct / 100) * s.freqs.length));
+    document.getElementById('camNote').textContent = s.names[idx];
+
+    if (camSoundOn && camOsc1 && camOsc2 && camFilter && camCtx) {
+      const f = s.freqs[idx];
+      camOsc1.frequency.setTargetAtTime(f, camCtx.currentTime, 0.05);
+      camOsc2.frequency.setTargetAtTime(f * s.ratio, camCtx.currentTime, 0.05);
+      camFilter.frequency.setTargetAtTime(250 + texPct * 25, camCtx.currentTime, 0.05);
+    }
+  }
+  camRaf = requestAnimationFrame(camLoop);
+}
+
+// ================= 3. MOTION / SEISMOGRAPH =================
+let motRunning = false, motMaxG = 0, motHist = new Array(90).fill(0);
+const motToggle = document.getElementById('motToggle');
+const motReset = document.getElementById('motReset');
+const motCanvas = document.getElementById('motCanvas');
+const moctx = motCanvas.getContext('2d');
+const bubble = document.getElementById('bubble');
+
+function handleMotion(e) {
+  const a = e.acceleration || e.accelerationIncludingGravity;
+  if (!a) return;
+  const raw = Math.sqrt((a.x || 0) ** 2 + (a.y || 0) ** 2 + (a.z || 0) ** 2);
+  const g = e.acceleration ? raw / 9.81 : Math.abs(raw - 9.81) / 9.81;
+  if (g > motMaxG) motMaxG = g;
+  document.getElementById('motG').textContent = g.toFixed(2);
+  document.getElementById('motMax').textContent = motMaxG.toFixed(2);
+
+  motHist.push(Math.min(2, g));
+  motHist.shift();
+
+  const w = motCanvas.width, h = motCanvas.height;
+  moctx.fillStyle = '#05080d';
+  moctx.fillRect(0, 0, w, h);
+  moctx.strokeStyle = '#00e5ff';
+  moctx.lineWidth = 2;
+  moctx.beginPath();
+  for (let i = 0; i < motHist.length; i++) {
+    const x = (i / (motHist.length - 1)) * w;
+    const y = h - 10 - (motHist[i] / 2) * (h - 20);
+    i === 0 ? moctx.moveTo(x, y) : moctx.lineTo(x, y);
+  }
+  moctx.stroke();
+}
+
+function handleOrient(e) {
+  const beta = Math.round(e.beta || 0);
+  const gamma = Math.round(e.gamma || 0);
+  document.getElementById('motBeta').textContent = beta + '°';
+  document.getElementById('motGamma').textContent = gamma + '°';
+  const tx = Math.max(-55, Math.min(55, gamma * 1.2));
+  const ty = Math.max(-55, Math.min(55, beta * 1.2));
+  bubble.style.transform = `translate(${tx}px, ${ty}px)`;
+}
+
+motToggle.addEventListener('click', async () => {
+  if (motRunning) { stopMot(); setStatus('تم إيقاف الحساسات.'); return; }
+  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+    try {
+      const res = await DeviceMotionEvent.requestPermission();
+      if (res !== 'granted') { setStatus('تم رفض إذن الحساسات.', 'err'); return; }
+    } catch { setStatus('تعذر طلب إذن الحساسات.', 'err'); return; }
+  }
+  window.addEventListener('devicemotion', handleMotion);
+  window.addEventListener('deviceorientation', handleOrient);
+  motRunning = true;
+  motToggle.textContent = 'إيقاف الحساسات';
+  motToggle.classList.add('stop');
+  setStatus('الحساسات شغالة — جرّب تحرّك الموبايل أو تخبط جنبه.', 'ok');
+});
+
+motReset.addEventListener('click', () => {
+  motMaxG = 0;
+  document.getElementById('motMax').textContent = '0.00';
+});
+
+function stopMot() {
+  window.removeEventListener('devicemotion', handleMotion);
+  window.removeEventListener('deviceorientation', handleOrient);
+  motRunning = false;
+  motToggle.textContent = 'تشغيل الحساسات';
+  motToggle.classList.remove('stop');
+}
+</script>
+</body>
+</html>
