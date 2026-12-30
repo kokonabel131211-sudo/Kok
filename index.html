@@ -17,12 +17,13 @@
     --muted: #8ea3be;
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; padding: 14px;
+  html, body {
+    margin: 0; padding: 0; width: 100%; max-width: 100%; overflow-x: hidden;
     background: var(--bg); color: var(--txt);
     font-family: system-ui, -apple-system, sans-serif;
     line-height: 1.5;
   }
+  .wrap { padding: 12px; width: 100%; max-width: 600px; margin: 0 auto; }
   h1 { margin: 0 0 4px; font-size: 1.2rem; color: var(--accent); }
   .sub { font-size: .82rem; color: var(--muted); margin-bottom: 12px; }
   .status {
@@ -31,35 +32,36 @@
   }
   .status.err { border-color: var(--danger); color: #ffb3ba; background: #261217; }
   .status.ok { border-color: var(--ok); color: #b9f6ca; background: #102418; }
-  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+  .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
   .tab {
     background: var(--card); border: 1px solid var(--line); color: var(--muted);
-    padding: 10px 4px; border-radius: 10px; font-size: .85rem; font-weight: 600;
-    cursor: pointer; text-align: center;
+    padding: 10px 4px; border-radius: 10px; font-size: .82rem; font-weight: 600;
+    cursor: pointer; text-align: center; min-width: 0;
   }
   .tab.active { background: #152b3b; color: var(--accent); border-color: var(--accent); }
-  .panel { display: none; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .panel { display: none; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
   .panel.active { display: block; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
   button.btn {
-    flex: 1; min-width: 120px; padding: 11px 12px; border-radius: 10px; border: none;
-    background: var(--accent); color: #051018; font-weight: 700; font-size: .92rem; cursor: pointer;
+    flex: 1; min-width: 110px; padding: 11px 10px; border-radius: 10px; border: none;
+    background: var(--accent); color: #051018; font-weight: 700; font-size: .9rem; cursor: pointer;
   }
+  button.btn:disabled { opacity: .45; cursor: not-allowed; }
   button.btn.sec { background: #223047; color: var(--txt); }
   button.btn.stop { background: var(--danger); color: #fff; }
   button.btn.warn { background: var(--warn); color: #111; }
   select {
-    flex: 1; background: #0c121b; color: var(--txt); border: 1px solid var(--line);
-    border-radius: 10px; padding: 10px; font-size: .9rem;
+    flex: 1; min-width: 110px; background: #0c121b; color: var(--txt); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px; font-size: .88rem;
   }
   canvas.vis {
     width: 100%; height: 170px; background: #05080d;
     border: 1px solid var(--line); border-radius: 10px; display: block; margin-bottom: 10px;
   }
-  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
-  .stat { background: #0a1018; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
-  .stat .k { font-size: .74rem; color: var(--muted); }
-  .stat .v { font-size: 1.15rem; font-weight: 700; direction: ltr; text-align: right; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .stat { background: #0a1018; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+  .stat .k { font-size: .72rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat .v { font-size: 1.08rem; font-weight: 700; direction: ltr; text-align: right; }
   .log {
     max-height: 110px; overflow-y: auto; font-size: .78rem; color: var(--muted);
     background: #080c12; border: 1px solid var(--line); border-radius: 8px; padding: 8px;
@@ -90,12 +92,13 @@
   .bubble {
     position: absolute; top: 50%; left: 50%; width: 22px; height: 22px;
     margin: -11px 0 0 -11px; border-radius: 50%; background: var(--accent);
-    box-shadow: 0 0 14px var(--accent);
+    box-shadow: 0 0 14px var(--accent); transition: transform .05s linear;
   }
   .note { font-size: .74rem; color: var(--muted); margin-top: 8px; }
 </style>
 </head>
 <body>
+<div class="wrap">
   <h1>مختبر الحواس الحقيقي</h1>
   <div class="sub">تجارب لايف بالمايكروفون والكاميرا وحساسات الحركة على كروم</div>
   <div id="status" class="status">جاهز — اختار أداة واضغط تشغيل.</div>
@@ -159,7 +162,7 @@
       <button id="motReset" class="btn sec">تصفير أعلى هزة</button>
     </div>
     <div class="bubble-box"><div id="bubble" class="bubble"></div></div>
-    <canvas id="motCanvas" class="vis" width="360" height="120"></canvas>
+    <canvas id="motCanvas" class="vis" width="360" height="120" style="height:120px"></canvas>
     <div class="grid">
       <div class="stat"><div class="k">الهزة اللحظية (G)</div><div class="v" id="motG">0.00</div></div>
       <div class="stat"><div class="k">أعلى هزة مسجلة</div><div class="v" id="motMax">0.00</div></div>
@@ -168,10 +171,11 @@
     </div>
     <div class="note">حط الموبايل على ترابيزة واخبط جنبها بخفة وشوف موجة الاهتزاز بتترسم فوراً.</div>
   </section>
+</div>
 
 <script>
 const statusEl = document.getElementById('status');
-function setStatus(msg, cls='') {
+function setStatus(msg, cls = '') {
   statusEl.textContent = msg;
   statusEl.className = 'status ' + cls;
 }
@@ -216,7 +220,7 @@ function addMicLog(txt) {
     micLog.innerHTML = '';
   }
   const d = document.createElement('div');
-  const t = new Date().toLocaleTimeString('ar-EG', { hour12:false });
+  const t = new Date().toLocaleTimeString('ar-EG', { hour12: false });
   d.textContent = `[${t}] ${txt}`;
   micLog.prepend(d);
   while (micLog.children.length > 15) micLog.lastChild.remove();
@@ -253,7 +257,7 @@ micToggle.addEventListener('click', async () => {
   try {
     try {
       micStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false }
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
       });
     } catch {
       micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -291,7 +295,7 @@ function stopMic() {
   if (micRaf) cancelAnimationFrame(micRaf);
   micRaf = 0; calActive = false;
   if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
-  if (micCtx) { micCtx.close().catch(()=>{}); micCtx = null; }
+  if (micCtx) { micCtx.close().catch(() => {}); micCtx = null; }
   micToggle.textContent = 'تشغيل المايكروفون';
   micToggle.classList.remove('stop');
   micCal.disabled = true;
@@ -339,12 +343,12 @@ function micLoop() {
       calActive = false;
       micCal.disabled = false;
       if (calRms.length > 10) {
-        baseRms = calRms.reduce((a,b)=>a+b,0) / calRms.length;
+        baseRms = calRms.reduce((a, b) => a + b, 0) / calRms.length;
         basePitch = calPitches.length > 5
-          ? calPitches.reduce((a,b)=>a+b,0) / calPitches.length
+          ? calPitches.reduce((a, b) => a + b, 0) / calPitches.length
           : null;
         setStatus('تمت المعايرة! أي قفزة عن نبرتك العادية هتتسجل فوراً.', 'ok');
-        addMicLog(`خط الأساس: نبرة ${basePitch ? Math.round(basePitch)+'Hz' : '--'} | شدة ${Math.round(baseRms*350)}`);
+        addMicLog(`خط الأساس: نبرة ${basePitch ? Math.round(basePitch) + 'Hz' : '--'} | شدة ${Math.round(baseRms * 350)}`);
       } else {
         setStatus('الصوت كان واطي أثناء المعايرة — جرّب تاني واتكلم.', 'err');
       }
@@ -355,7 +359,7 @@ function micLoop() {
       addMicLog(`قفزة حدة (${dir}): ${Math.round(pitch)}Hz vs ${Math.round(basePitch)}Hz`);
       lastLogTime = now; alertFlag = true;
     } else if (rms > baseRms * 1.65 && rms > 0.04) {
-      addMicLog(`اندفاع شدة صوت: ${vol} (خط الأساس ${Math.round(baseRms*350)})`);
+      addMicLog(`اندفاع شدة صوت: ${vol} (خط الأساس ${Math.round(baseRms * 350)})`);
       lastLogTime = now; alertFlag = true;
     }
   }
@@ -364,12 +368,10 @@ function micLoop() {
   document.getElementById('micPeak').textContent = peakHz > 0 ? peakHz + ' Hz' : '-- Hz';
   document.getElementById('micVol').textContent = vol;
 
-  // Draw
   const w = micCanvas.width, h = micCanvas.height;
   mctx.fillStyle = alertFlag ? '#2c1016' : '#05080d';
   mctx.fillRect(0, 0, w, h);
 
-  // Spectrum bars
   const bars = 48;
   const step = Math.floor((micFreqBuf.length * 0.35) / bars);
   for (let i = 0; i < bars; i++) {
@@ -379,7 +381,6 @@ function micLoop() {
     mctx.fillRect(i * (w / bars), h - bh, (w / bars) - 2, bh);
   }
 
-  // Waveform overlay
   mctx.strokeStyle = '#ff9800';
   mctx.lineWidth = 1.6;
   mctx.beginPath();
@@ -489,17 +490,4 @@ function applyScaleType() {
   if (!camOsc1 || !camOsc2) return;
   const s = SCALES[camScale.value];
   camOsc1.type = s.wave1;
-  camOsc2.type = s.wave2;
-}
-
-function stopCamStreamOnly() {
-  if (camRaf) cancelAnimationFrame(camRaf);
-  camRaf = 0;
-  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
-  camVideo.srcObject = null;
-}
-
-function stopCamAudio() {
-  camSoundOn = false;
-  if (camOsc1) { try { camOsc1.stop(); } catch {} camOsc1 = null; }
-  if (camOsc2) { try { camOsc2
+  ca
