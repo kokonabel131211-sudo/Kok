@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>مختبر الحواس | كروم</title>
+<style>
+  :root {
+    --bg: #080c12;
+    --card: #111824;
+    --line: #223047;
+    --accent: #00e5ff;
+    --warn: #ff9800;
+    --danger: #ff4757;
+    --ok: #2ed573;
+    --txt: #eef4fb;
+    --muted: #8ea3be;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 14px;
+    background: var(--bg); color: var(--txt);
+    font-family: system-ui, -apple-system, sans-serif;
+    line-height: 1.5;
+  }
+  h1 { margin: 0 0 4px; font-size: 1.2rem; color: var(--accent); }
+  .sub { font-size: .82rem; color: var(--muted); margin-bottom: 12px; }
+  .status {
+    background: #17202e; border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 12px; font-size: .82rem; margin-bottom: 12px; color: var(--muted);
+  }
+  .status.err { border-color: var(--danger); color: #ffb3ba; background: #261217; }
+  .status.ok { border-color: var(--ok); color: #b9f6ca; background: #102418; }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+  .tab {
+    background: var(--card); border: 1px solid var(--line); color: var(--muted);
+    padding: 10px 4px; border-radius: 10px; font-size: .85rem; font-weight: 600;
+    cursor: pointer; text-align: center;
+  }
+  .tab.active { background: #152b3b; color: var(--accent); border-color: var(--accent); }
+  .panel { display: none; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .panel.active { display: block; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  button.btn {
+    flex: 1; min-width: 120px; padding: 11px 12px; border-radius: 10px; border: none;
+    background: var(--accent); color: #051018; font-weight: 700; font-size: .92rem; cursor: pointer;
+  }
+  button.btn.sec { background: #223047; color: var(--txt); }
+  button.btn.stop { background: var(--danger); color: #fff; }
+  button.btn.warn { background: var(--warn); color: #111; }
+  select {
+    flex: 1; background: #0c121b; color: var(--txt); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px; font-size: .9rem;
+  }
+  canvas.vis {
+    width: 100%; height: 170px; background: #05080d;
+    border: 1px solid var(--line); border-radius: 10px; display: block; margin-bottom: 10px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+  .stat { background: #0a1018; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .stat .k { font-size: .74rem; color: var(--muted); }
+  .stat .v { font-size: 1.15rem; font-weight: 700; direction: ltr; text-align: right; }
+  .log {
+    max-height: 110px; overflow-y: auto; font-size: .78rem; color: var(--muted);
+    background: #080c12; border: 1px solid var(--line); border-radius: 8px; padding: 8px;
+  }
+  .log div { border-bottom: 1px solid #16202e; padding: 3px 0; }
+  .cam-wrap {
+    position: relative; width: 100%; height: 220px; background: #000;
+    border-radius: 10px; overflow: hidden; border: 1px solid var(--line); margin-bottom: 10px;
+  }
+  video { width: 100%; height: 100%; object-fit: cover; }
+  .reticle {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 48px; height: 48px; border: 2px solid var(--accent); border-radius: 8px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.6); pointer-events: none;
+  }
+  .swatch {
+    width: 100%; height: 28px; border-radius: 8px; border: 1px solid var(--line);
+    margin-bottom: 8px; background: #000;
+  }
+  .bubble-box {
+    position: relative; width: 160px; height: 160px; margin: 6px auto 12px;
+    border-radius: 50%; background: #05080d; border: 2px solid var(--line);
+  }
+  .bubble-box::after {
+    content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    width: 30px; height: 30px; border-radius: 50%; border: 1px dashed #355070;
+  }
+  .bubble {
+    position: absolute; top: 50%; left: 50%; width: 22px; height: 22px;
+    margin: -11px 0 0 -11px; border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 14px var(--accent);
+  }
+  .note { font-size: .74rem; color: var(--muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+  <h1>مختبر الحواس الحقيقي</h1>
+  <div class="sub">تجارب لايف بالمايكروفون والكاميرا وحساسات الحركة على كروم</div>
+  <div id="status" class="status">جاهز — اختار أداة واضغط تشغيل.</div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="mic">🎙️ رادار الصوت</button>
+    <button class="tab" data-tab="cam">📷 سماع الضوء</button>
+    <button class="tab" data-tab="mot">📐 سيزموجراف</button>
+  </div>
+
+  <!-- MIC PANEL -->
+  <section id="tab-mic" class="panel active">
+    <div class="row">
+      <button id="micToggle" class="btn">تشغيل المايكروفون</button>
+      <button id="micCal" class="btn warn" disabled>عاير نبرتي (4ث)</button>
+    </div>
+    <canvas id="micCanvas" class="vis" width="360" height="170"></canvas>
+    <div class="grid">
+      <div class="stat"><div class="k">حدة الصوت (Pitch)</div><div class="v" id="micPitch">-- Hz</div></div>
+      <div class="stat"><div class="k">أقوى تردد طيفي</div><div class="v" id="micPeak">-- Hz</div></div>
+      <div class="stat"><div class="k">الشدة / الطاقة</div><div class="v" id="micVol">0</div></div>
+      <div class="stat"><div class="k">آخر وقفة صمت</div><div class="v" id="micPause">0 ms</div></div>
+    </div>
+    <div class="log" id="micLog"><div>السجل فارغ — فعّل المايك وبعدها عاير نبرتك العادية.</div></div>
+    <div class="note">ملاحظة: ده قياس فيزيائي لانحراف النبرة والوقفات عن خط الأساس الطبيعي — مش جهاز كشف كذب.</div>
+  </section>
+
+  <!-- CAM PANEL -->
+  <section id="tab-cam" class="panel">
+    <div class="row">
+      <button id="camToggle" class="btn">تشغيل الكاميرا</button>
+      <button id="camFlip" class="btn sec" disabled>تبديل</button>
+    </div>
+    <div class="row">
+      <button id="camSound" class="btn warn" disabled>تشغيل الصوت الحي</button>
+      <select id="camScale">
+        <option value="hijaz">سلم حجاز شرقي</option>
+        <option value="cosmic">كوني عميق</option>
+        <option value="radar">نبض رادار</option>
+      </select>
+    </div>
+    <div class="cam-wrap">
+      <video id="camVideo" playsinline muted autoplay></video>
+      <div class="reticle"></div>
+    </div>
+    <div id="camSwatch" class="swatch"></div>
+    <div class="grid">
+      <div class="stat"><div class="k">النغمة المولّدة</div><div class="v" id="camNote">--</div></div>
+      <div class="stat"><div class="k">الإضاءة</div><div class="v" id="camLum">0%</div></div>
+      <div class="stat"><div class="k">الخشونة والتباين</div><div class="v" id="camTex">0%</div></div>
+      <div class="stat"><div class="k">اللون (HEX)</div><div class="v" id="camHex">#000000</div></div>
+    </div>
+    <canvas id="camOff" width="64" height="48" style="display:none"></canvas>
+    <div class="note">حرّك الكاميرا بين حيطة سادة ولمبة أو قماش منقوش واسمع الفرق في النغمة والخشونة.</div>
+  </section>
+
+  <!-- MOTION PANEL -->
+  <section id="tab-mot" class="panel">
+    <div class="row">
+      <button id="motToggle" class="btn">تشغيل الحساسات</button>
+      <button id="motReset" class="btn sec">تصفير أعلى هزة</button>
+    </div>
+    <div class="bubble-box"><div id="bubble" class="bubble"></div></div>
+    <canvas id="motCanvas" class="vis" width="360" height="120"></canvas>
+    <div class="grid">
+      <div class="stat"><div class="k">الهزة اللحظية (G)</div><div class="v" id="motG">0.00</div></div>
+      <div class="stat"><div class="k">أعلى هزة مسجلة</div><div class="v" id="motMax">0.00</div></div>
+      <div class="stat"><div class="k">الميل أمام/خلف (Beta)</div><div class="v" id="motBeta">0°</div></div>
+      <div class="stat"><div class="k">الميل يمين/يسار (Gamma)</div><div class="v" id="motGamma">0°</div></div>
+    </div>
+    <div class="note">حط الموبايل على ترابيزة واخبط جنبها بخفة وشوف موجة الاهتزاز بتترسم فوراً.</div>
+  </section>
+
+<script>
+const statusEl = document.getElementById('status');
+function setStatus(msg, cls='') {
+  statusEl.textContent = msg;
+  statusEl.className = 'status ' + cls;
+}
+
+if (!window.isSecureContext) {
+  setStatus('الصفحة مش مفتوحة على رابط HTTPS آمن — كروم هيقفل الكاميرا والمايك والحساسات.', 'err');
+}
+
+// Tabs
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    stopAll();
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    setStatus('جاهز — اضغط تشغيل.');
+  });
+});
+
+function stopAll() {
+  stopMic();
+  stopCam();
+  stopMot();
+}
+
+// ================= 1. MIC RADAR =================
+let micStream = null, micCtx = null, micAnalyser = null, micRaf = 0;
+let micTimeBuf = null, micFreqBuf = null;
+let calActive = false, calEnd = 0, calRms = [], calPitches = [];
+let baseRms = null, basePitch = null;
+let isSpeaking = false, silenceStart = 0, lastLogTime = 0;
+
+const micToggle = document.getElementById('micToggle');
+const micCal = document.getElementById('micCal');
+const micCanvas = document.getElementById('micCanvas');
+const mctx = micCanvas.getContext('2d');
+const micLog = document.getElementById('micLog');
+
+function addMicLog(txt) {
+  if (micLog.children.length === 1 && micLog.children[0].textContent.includes('فارغ')) {
+    micLog.innerHTML = '';
+  }
+  const d = document.createElement('div');
+  const t = new Date().toLocaleTimeString('ar-EG', { hour12:false });
+  d.textContent = `[${t}] ${txt}`;
+  micLog.prepend(d);
+  while (micLog.children.length > 15) micLog.lastChild.remove();
+}
+
+function estimatePitch(buf, sr) {
+  let rms = 0;
+  for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+  rms = Math.sqrt(rms / buf.length);
+  if (rms < 0.018) return -1;
+  const minLag = Math.floor(sr / 500);
+  const maxLag = Math.floor(sr / 70);
+  let bestOffset = -1, bestCorr = 0;
+  const half = Math.floor(buf.length / 2);
+  for (let off = minLag; off <= maxLag && off < half; off++) {
+    let corr = 0, na = 0, nb = 0;
+    for (let i = 0; i < half; i += 2) {
+      const a = buf[i], b = buf[i + off];
+      corr += a * b; na += a * a; nb += b * b;
+    }
+    const den = Math.sqrt(na * nb);
+    if (den > 0) corr /= den;
+    if (corr > bestCorr) { bestCorr = corr; bestOffset = off; }
+  }
+  return bestCorr > 0.62 && bestOffset > 0 ? sr / bestOffset : -1;
+}
+
+micToggle.addEventListener('click', async () => {
+  if (micStream) { stopMic(); setStatus('تم إيقاف المايكروفون.'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setStatus('المتصفح مش داعم تشغيل المايكروفون هنا — افتح الرابط عبر HTTPS في كروم.', 'err');
+    return;
+  }
+  try {
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false }
+      });
+    } catch {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    micCtx = new AC();
+    if (micCtx.state === 'suspended') await micCtx.resume();
+    const src = micCtx.createMediaStreamSource(micStream);
+    micAnalyser = micCtx.createAnalyser();
+    micAnalyser.fftSize = 2048;
+    micAnalyser.smoothingTimeConstant = 0.78;
+    src.connect(micAnalyser);
+    micTimeBuf = new Float32Array(micAnalyser.fftSize);
+    micFreqBuf = new Uint8Array(micAnalyser.frequencyBinCount);
+    micToggle.textContent = 'إيقاف المايكروفون';
+    micToggle.classList.add('stop');
+    micCal.disabled = false;
+    silenceStart = performance.now();
+    setStatus('المايكروفون شغال لايف — جرّب تتكلم أو تصفر.', 'ok');
+    micLoop();
+  } catch (e) {
+    setStatus('تعذر فتح المايكروفون: تأكد من إعطاء الإذن من كروم (' + e.name + ')', 'err');
+  }
+});
+
+micCal.addEventListener('click', () => {
+  if (!micStream) return;
+  calActive = true; calEnd = performance.now() + 4000;
+  calRms = []; calPitches = [];
+  micCal.disabled = true;
+  setStatus('اتكلم بنبرتك الهادية العادية لمدة 4 ثواني للمعايرة...', 'ok');
+});
+
+function stopMic() {
+  if (micRaf) cancelAnimationFrame(micRaf);
+  micRaf = 0; calActive = false;
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+  if (micCtx) { micCtx.close().catch(()=>{}); micCtx = null; }
+  micToggle.textContent = 'تشغيل المايكروفون';
+  micToggle.classList.remove('stop');
+  micCal.disabled = true;
+}
+
+function micLoop() {
+  if (!micAnalyser || !micCtx) return;
+  micAnalyser.getFloatTimeDomainData(micTimeBuf);
+  micAnalyser.getByteFrequencyData(micFreqBuf);
+
+  let sum = 0;
+  for (let i = 0; i < micTimeBuf.length; i++) sum += micTimeBuf[i] * micTimeBuf[i];
+  const rms = Math.sqrt(sum / micTimeBuf.length);
+  const vol = Math.min(100, Math.round(rms * 350));
+
+  let peakIdx = 0, peakVal = 0;
+  for (let i = 2; i < micFreqBuf.length / 2; i++) {
+    if (micFreqBuf[i] > peakVal) { peakVal = micFreqBuf[i]; peakIdx = i; }
+  }
+  const peakHz = peakVal > 35 ? Math.round(peakIdx * micCtx.sampleRate / micAnalyser.fftSize) : 0;
+  const pitch = estimatePitch(micTimeBuf, micCtx.sampleRate);
+
+  const now = performance.now();
+  const activeNow = rms > 0.022;
+  if (activeNow && !isSpeaking) {
+    const gap = Math.round(now - silenceStart);
+    if (gap > 200 && gap < 60000) {
+      document.getElementById('micPause').textContent = gap + ' ms';
+      if (baseRms && gap > 1200 && now - lastLogTime > 1500) {
+        addMicLog(`وقفة طويلة قبل الكلام: ${gap} ms`);
+        lastLogTime = now;
+      }
+    }
+    isSpeaking = true;
+  } else if (!activeNow && isSpeaking) {
+    silenceStart = now;
+    isSpeaking = false;
+  }
+
+  let alertFlag = false;
+  if (calActive) {
+    if (activeNow) calRms.push(rms);
+    if (pitch > 0) calPitches.push(pitch);
+    if (now >= calEnd) {
+      calActive = false;
+      micCal.disabled = false;
+      if (calRms.length > 10) {
+        baseRms = calRms.reduce((a,b)=>a+b,0) / calRms.length;
+        basePitch = calPitches.length > 5
+          ? calPitches.reduce((a,b)=>a+b,0) / calPitches.length
+          : null;
+        setStatus('تمت المعايرة! أي قفزة عن نبرتك العادية هتتسجل فوراً.', 'ok');
+        addMicLog(`خط الأساس: نبرة ${basePitch ? Math.round(basePitch)+'Hz' : '--'} | شدة ${Math.round(baseRms*350)}`);
+      } else {
+        setStatus('الصوت كان واطي أثناء المعايرة — جرّب تاني واتكلم.', 'err');
+      }
+    }
+  } else if (baseRms && now - lastLogTime > 1500) {
+    if (pitch > 0 && basePitch && Math.abs(pitch - basePitch) / basePitch > 0.28) {
+      const dir = pitch > basePitch ? 'ارتفاع' : 'هبوط';
+      addMicLog(`قفزة حدة (${dir}): ${Math.round(pitch)}Hz vs ${Math.round(basePitch)}Hz`);
+      lastLogTime = now; alertFlag = true;
+    } else if (rms > baseRms * 1.65 && rms > 0.04) {
+      addMicLog(`اندفاع شدة صوت: ${vol} (خط الأساس ${Math.round(baseRms*350)})`);
+      lastLogTime = now; alertFlag = true;
+    }
+  }
+
+  document.getElementById('micPitch').textContent = pitch > 0 ? Math.round(pitch) + ' Hz' : '-- Hz';
+  document.getElementById('micPeak').textContent = peakHz > 0 ? peakHz + ' Hz' : '-- Hz';
+  document.getElementById('micVol').textContent = vol;
+
+  // Draw
+  const w = micCanvas.width, h = micCanvas.height;
+  mctx.fillStyle = alertFlag ? '#2c1016' : '#05080d';
+  mctx.fillRect(0, 0, w, h);
+
+  // Spectrum bars
+  const bars = 48;
+  const step = Math.floor((micFreqBuf.length * 0.35) / bars);
+  for (let i = 0; i < bars; i++) {
+    const val = micFreqBuf[i * step] / 255;
+    const bh = val * (h - 20);
+    mctx.fillStyle = val > 0.72 ? '#ff4757' : '#00e5ff';
+    mctx.fillRect(i * (w / bars), h - bh, (w / bars) - 2, bh);
+  }
+
+  // Waveform overlay
+  mctx.strokeStyle = '#ff9800';
+  mctx.lineWidth = 1.6;
+  mctx.beginPath();
+  for (let i = 0; i < micTimeBuf.length; i += 6) {
+    const x = (i / micTimeBuf.length) * w;
+    const y = h / 2 + micTimeBuf[i] * (h * 0.45);
+    i === 0 ? mctx.moveTo(x, y) : mctx.lineTo(x, y);
+  }
+  mctx.stroke();
+
+  micRaf = requestAnimationFrame(micLoop);
+}
+
+// ================= 2. CAMERA TO SOUND =================
+let camStream = null, camRaf = 0, camFacing = 'environment';
+let camCtx = null, camOsc1 = null, camOsc2 = null, camGain = null, camFilter = null, camSoundOn = false;
+
+const SCALES = {
+  hijaz: {
+    freqs: [146.83,155.56,185.00,196.00,220.00,233.08,277.18,293.66,311.13,369.99,392.00,440.00,466.16,554.37,587.33],
+    names: ['D3','Eb3','F#3','G3','A3','Bb3','C#4','D4','Eb4','F#4','G4','A4','Bb4','C#5','D5'],
+    wave1: 'sawtooth', wave2: 'triangle', ratio: 0.5
+  },
+  cosmic: {
+    freqs: [73.42,87.31,98.00,110.00,130.81,146.83,174.61,196.00,220.00,261.63,293.66],
+    names: ['D2','F2','G2','A2','C3','D3','F3','G3','A3','C4','D4'],
+    wave1: 'sine', wave2: 'triangle', ratio: 1.5
+  },
+  radar: {
+    freqs: [196.00,220.00,246.94,277.18,311.13,349.23,392.00,440.00,493.88,554.37,622.25],
+    names: ['G3','A3','B3','C#4','Eb4','F4','G4','A4','B4','C#5','Eb5'],
+    wave1: 'square', wave2: 'sine', ratio: 2
+  }
+};
+
+const camToggle = document.getElementById('camToggle');
+const camFlip = document.getElementById('camFlip');
+const camSound = document.getElementById('camSound');
+const camScale = document.getElementById('camScale');
+const camVideo = document.getElementById('camVideo');
+const camOff = document.getElementById('camOff');
+const coctx = camOff.getContext('2d', { willReadFrequently: true });
+
+async function startCamera() {
+  stopCamStreamOnly();
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: camFacing }, audio: false
+    });
+    camVideo.srcObject = camStream;
+    await camVideo.play();
+    camToggle.textContent = 'إيقاف الكاميرا';
+    camToggle.classList.add('stop');
+    camFlip.disabled = false;
+    camSound.disabled = false;
+    setStatus('الكاميرا شغالة — اضغط "تشغيل الصوت الحي" لسماع الألوان والضوء.', 'ok');
+    camLoop();
+  } catch (e) {
+    setStatus('تعذر فتح الكاميرا: تأكد من الرابط HTTPS وإعطاء الإذن (' + e.name + ')', 'err');
+  }
+}
+
+camToggle.addEventListener('click', () => {
+  if (camStream) { stopCam(); setStatus('تم إيقاف الكاميرا.'); }
+  else {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus('المتصفح مش داعم تشغيل الكاميرا هنا — افتح الرابط عبر HTTPS في كروم.', 'err');
+      return;
+    }
+    startCamera();
+  }
+});
+
+camFlip.addEventListener('click', () => {
+  camFacing = camFacing === 'environment' ? 'user' : 'environment';
+  if (camStream) startCamera();
+});
+
+camSound.addEventListener('click', async () => {
+  if (camSoundOn) { stopCamAudio(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  camCtx = new AC();
+  if (camCtx.state === 'suspended') await camCtx.resume();
+  camOsc1 = camCtx.createOscillator();
+  camOsc2 = camCtx.createOscillator();
+  camFilter = camCtx.createBiquadFilter();
+  camFilter.type = 'lowpass';
+  camFilter.frequency.value = 600;
+  camGain = camCtx.createGain();
+  camGain.gain.value = 0.08;
+  applyScaleType();
+  camOsc1.connect(camFilter);
+  camOsc2.connect(camFilter);
+  camFilter.connect(camGain);
+  camGain.connect(camCtx.destination);
+  camOsc1.start();
+  camOsc2.start();
+  camSoundOn = true;
+  camSound.textContent = 'كتم الصوت';
+  camSound.classList.remove('warn');
+  camSound.classList.add('stop');
+});
+
+camScale.addEventListener('change', applyScaleType);
+
+function applyScaleType() {
+  if (!camOsc1 || !camOsc2) return;
+  const s = SCALES[camScale.value];
+  camOsc1.type = s.wave1;
+  camOsc2.type = s.wave2;
+}
+
+function stopCamStreamOnly() {
+  if (camRaf) cancelAnimationFrame(camRaf);
+  camRaf = 0;
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  camVideo.srcObject = null;
+}
+
+function stopCamAudio() {
+  camSoundOn = false;
+  if (camOsc1) { try { camOsc1.stop(); } catch {} camOsc1 = null; }
+  if (camOsc2) { try { camOsc2
